@@ -36,6 +36,10 @@ or `make_async_llm`.
 provider: "ollama"
 model: "llama3.2"                    # must be pulled on the Ollama server
 # host: ...                          # optional; SDK reads OLLAMA_HOST if omitted
+# api_key: "${OLLAMA_API_KEY}"       # optional; SDK reads OLLAMA_API_KEY if omitted.
+                                     # Set for an authenticated server (Ollama Cloud
+                                     # or a local server behind an auth proxy); sent
+                                     # as an Authorization: Bearer header.
 temperature: 0.1
 num_ctx: 8192                        # context window size in tokens
 # repeat_penalty: 1.1                # optional; unset means Ollama's own default.
@@ -161,6 +165,7 @@ reads:
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Anthropic SDK (automatic) or `${...}` in a model config | Any translation with `provider: "anthropic"`. |
 | `OLLAMA_HOST` | Ollama SDK (automatic) | Only when the Ollama server is not at the default `http://localhost:11434`. |
+| `OLLAMA_API_KEY` | Ollama SDK (automatic) or `${...}` in a model config | Only for an authenticated Ollama server (Ollama Cloud, or a local server behind an auth proxy). |
 | `NEO4J_PASSWORD` | `${...}` in `config/servers/neo4j.yaml` | Server-mode validation against Neo4j. |
 | `ARANGO_PASSWORD` | `${...}` in `config/servers/arangodb.yaml` | Server-mode validation against ArangoDB. |
 | `GREMLIN_PASSWORD` | `${...}` in a Gremlin server config | Only for authenticated Gremlin endpoints (IAM / SASL); the shipped config leaves it commented out. |

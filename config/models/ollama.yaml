@@ -6,6 +6,9 @@
 provider: "ollama"
 model: "qwen3-coder:30b"
 # host: "http://<host>:<port>"
+# api_key: "${OLLAMA_API_KEY}"   # optional; SDK reads OLLAMA_API_KEY if omitted.
+                                 # Set for an authenticated server (Ollama Cloud or
+                                 # a local server behind an auth proxy).
 temperature: 0.1
 num_ctx: 16384
 repeat_penalty: 1.1

@@ -53,6 +53,15 @@ class OllamaConfig(BaseModel):
     same config file can target a local or a remote Ollama server without
     edits.
 
+    ``api_key`` is optional and mirrors :class:`AnthropicConfig.api_key`: when
+    omitted, ``None``, or empty the upstream SDK falls back to the
+    ``OLLAMA_API_KEY`` environment variable. A non-empty key set here is sent as
+    a ``Bearer`` Authorization header and takes precedence over it, so an
+    authenticated Ollama server (Ollama Cloud, or a local server behind an auth
+    proxy) can be targeted from config without relying on the environment.
+    Keeping the key in the environment rather than the YAML is still the
+    recommended posture for committed configs (as with ``ANTHROPIC_API_KEY``).
+
     The discriminator field ``provider="ollama"`` is what
     :data:`sql2graph.llm.ModelConfig` uses to dispatch
     :func:`sql2graph.llm.load_model_config` to this class when parsing a
@@ -69,6 +78,7 @@ class OllamaConfig(BaseModel):
     provider: Literal["ollama"] = "ollama"
     model: str = "llama3.2"
     host: str | None = None
+    api_key: str | None = None
     temperature: float = 0.1
     num_ctx: int = 4096
     # Optional anti-repetition knob. Left unset by default so the framework passes
@@ -77,6 +87,21 @@ class OllamaConfig(BaseModel):
     # fix loop can hit.
     repeat_penalty: float | None = None
     max_retries: int = Field(default=3, ge=0)
+
+
+def _client_kwargs(config: OllamaConfig) -> dict[str, Any]:
+    """Constructor kwargs shared by the sync and async Ollama clients.
+
+    Passes ``host`` (``None`` lets the SDK use ``$OLLAMA_HOST``) and, when
+    ``api_key`` is set, an ``Authorization: Bearer`` header. The SDK only reads
+    ``$OLLAMA_API_KEY`` when no ``authorization`` header is supplied, so a
+    config key here takes precedence; when ``api_key`` is ``None`` we pass no
+    header and the SDK's env fallback applies unchanged.
+    """
+    kwargs: dict[str, Any] = {"host": config.host}
+    if config.api_key:
+        kwargs["headers"] = {"Authorization": f"Bearer {config.api_key}"}
+    return kwargs
 
 
 def _base_options(config: OllamaConfig) -> dict[str, Any]:
@@ -111,7 +136,7 @@ class OllamaLLMClient:
     """
 
     def __init__(self, config: OllamaConfig) -> None:
-        self._client = Client(host=config.host)
+        self._client = Client(**_client_kwargs(config))
         self._model = config.model
         self._max_retries = config.max_retries
         self._options = _base_options(config)
@@ -170,7 +195,7 @@ class AsyncOllamaLLMClient:
     """
 
     def __init__(self, config: OllamaConfig) -> None:
-        self._client = AsyncClient(host=config.host)
+        self._client = AsyncClient(**_client_kwargs(config))
         self._model = config.model
         self._max_retries = config.max_retries
         self._options = _base_options(config)

@@ -100,3 +100,36 @@ def test_ollama_chat_exhausts_retries_and_reraises() -> None:
 def test_ollama_config_rejects_negative_max_retries() -> None:
     with pytest.raises(ValidationError):
         OllamaConfig(max_retries=-1)
+
+
+def test_ollama_api_key_sent_as_bearer_header() -> None:
+    """A config api_key is forwarded to the client as an Authorization header,
+    for both the sync and async clients."""
+    from sql2graph.llm.ollama import AsyncOllamaLLMClient, OllamaLLMClient
+
+    cfg = OllamaConfig(model="m", host="http://x:1", api_key="sk-ollama-123")
+
+    with patch("sql2graph.llm.ollama.Client") as mock_client_cls:
+        OllamaLLMClient(cfg)
+        assert mock_client_cls.call_args.kwargs == {
+            "host": "http://x:1",
+            "headers": {"Authorization": "Bearer sk-ollama-123"},
+        }
+
+    with patch("sql2graph.llm.ollama.AsyncClient") as mock_async_cls:
+        AsyncOllamaLLMClient(cfg)
+        assert mock_async_cls.call_args.kwargs == {
+            "host": "http://x:1",
+            "headers": {"Authorization": "Bearer sk-ollama-123"},
+        }
+
+
+def test_ollama_no_api_key_passes_no_auth_header() -> None:
+    """Without an api_key, no Authorization header is passed, so the SDK's own
+    OLLAMA_API_KEY environment fallback still applies (backward compatible)."""
+    from sql2graph.llm.ollama import OllamaLLMClient
+
+    with patch("sql2graph.llm.ollama.Client") as mock_client_cls:
+        OllamaLLMClient(OllamaConfig(model="m", host="http://x:1"))
+        assert mock_client_cls.call_args.kwargs == {"host": "http://x:1"}
+        assert "headers" not in mock_client_cls.call_args.kwargs
