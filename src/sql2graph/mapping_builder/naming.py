@@ -36,6 +36,36 @@ _IRREGULAR_PLURALS: dict[str, str] = {
 # would mangle the name. Checked before the suffix rules.
 _NON_PLURAL: frozenset[str] = frozenset({"series", "species", "news", "data", "media"})
 
+# Singular nouns that themselves end in ``ie``: their plural only adds ``s``
+# (``movies`` -> ``movie``), unlike the consonant + ``y`` nouns the ``ies`` rule
+# targets (``categories`` -> ``category``). The two cannot be told apart by
+# spelling, so the common ones are listed.
+_IE_SINGULARS: frozenset[str] = frozenset(
+    {
+        "birdie",
+        "bookie",
+        "brownie",
+        "calorie",
+        "cookie",
+        "foodie",
+        "freebie",
+        "genie",
+        "goalie",
+        "hoodie",
+        "magpie",
+        "movie",
+        "necktie",
+        "newbie",
+        "pixie",
+        "prairie",
+        "rookie",
+        "selfie",
+        "smoothie",
+        "sortie",
+        "zombie",
+    }
+)
+
 # Split points for PascalCase: underscores, spaces, other non-alphanumerics, and
 # lowercase→uppercase camelCase boundaries.
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
@@ -94,8 +124,11 @@ def _singularize(token: str) -> str:
         return token
     if low.endswith(("ss", "us", "is")):  # address, status, analysis, bus
         return token
-    if low.endswith("ies") and len(low) > 3:  # categories -> category
-        return token[:-3] + "y"
+    if low.endswith("ies") and len(low) > 3:
+        # A four-letter word (ties, pies) or a listed ``ie`` noun only drops the ``s``.
+        if len(low) == 4 or low[:-1] in _IE_SINGULARS:  # movies -> movie
+            return token[:-1]
+        return token[:-3] + "y"  # categories -> category
     if low.endswith(("ses", "xes", "zes", "ches", "shes")):  # boxes -> box
         return token[:-2]
     if low.endswith("s") and not low.endswith("ss"):  # orders -> order

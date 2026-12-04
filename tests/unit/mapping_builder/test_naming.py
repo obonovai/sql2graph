@@ -20,6 +20,10 @@ from sql2graph.mapping_builder.relational import ForeignKey
         ("line_item", "LineItem"),
         ("line_items", "LineItem"),
         ("categories", "Category"),
+        ("movies", "Movie"),  # singular ends in "ie": drop only the "s"
+        ("user_cookies", "UserCookie"),
+        ("ties", "Tie"),
+        ("cities", "City"),
         ("boxes", "Box"),
         ("people", "Person"),
         ("status", "Status"),  # stop-set: not a plural
