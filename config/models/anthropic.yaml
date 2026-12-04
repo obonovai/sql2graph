@@ -3,6 +3,8 @@
 # The API key is read ONLY from the ANTHROPIC_API_KEY environment variable (the SDK reads it automatically).
 
 provider: "anthropic"
-model: "claude-opus-4-8"
+model: "claude-opus-5-5"
+# temperature is only sent to older models that still accept it (for example
+# claude-haiku-4-5); newer models ignore this value. Use `effort` there instead.
 temperature: 0.1
-max_output_tokens: 4096
+max_output_tokens: 16000

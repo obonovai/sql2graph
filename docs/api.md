@@ -81,7 +81,15 @@ ModelConfig = OllamaConfig | AnthropicConfig   # discriminated on .provider
 def load_model_config(path: Path | str) -> OllamaConfig | AnthropicConfig
 def make_llm(config: OllamaConfig | AnthropicConfig) -> LLMClient
 def make_async_llm(config: OllamaConfig | AnthropicConfig) -> AsyncLLMClient
+
+def list_models(provider: str, *, host: str | None = None, api_key: str | None = None) -> list[ModelInfo]
+def accepts_temperature(model: str) -> bool    # Claude model ids only
 ```
+
+`list_models` asks the provider which models it offers (Anthropic's Models
+API, or the Ollama server's model list). Each `ModelInfo` carries `id`,
+`display_name`, `accepts_temperature` and `effort_levels` (empty when the model
+has no effort control), so a caller can show only the settings that apply.
 
 `OllamaConfig` and `AnthropicConfig` are typed Pydantic models: same
 config drives both the sync and async backends. See
@@ -97,7 +105,9 @@ Both `chat` methods return a `ChatReply` - the assistant turn's text
 (`.text`) plus the `TokenUsage` it cost (`.usage`). The optional
 `temperature` overrides the backend's configured sampling temperature for a
 single call; the translator loop uses it to raise entropy on a stall-breaking
-escalation retry. See [Token usage](#token-usage) below for `TokenUsage`.
+escalation retry. The Anthropic clients drop it for models that reject
+`temperature` (every Claude model from Opus 4.7 on), and raise
+`LLMRefusalError` when a response ends with `stop_reason == "refusal"`. See [Token usage](#token-usage) below for `TokenUsage`.
 
 When `AsyncLLMClient.chat` is called with a non-None `stream_to`, the
 implementation switches to its provider's streaming endpoint and invokes
@@ -265,7 +275,8 @@ class AsyncSQLTranslator:
 
 Beyond the four components and `max_iterations`, the constructor exposes the
 stall-escalation and input-gate knobs: `escalation_temperature` (default `0.6`)
-and `fix_temperature` (default: the backend temperature) tune retry sampling;
+and `fix_temperature` (default: the backend temperature) tune retry sampling
+(both have no effect on Claude models that reject `temperature`);
 `parse_error_action`, `unmapped_tables_action`, and `unmapped_columns_action`
 (each a `PreflightAction`, defaulting to `WARN` / `REJECT` / `REJECT`) set the
 input-side pre-flight policy; and `dialect` selects the sqlglot dialect used for

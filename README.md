@@ -91,7 +91,8 @@ also accepts `stream_to` for token-by-token output.
 When a fix iteration makes no progress (the model repeats its previous
 candidate, or the validator returns the same error signature twice running)
 the loop escalates once, re-asking from a fresh context at a higher
-`escalation_temperature`. If the escalation still stalls, the translation
+`escalation_temperature` (newer Claude models accept no temperature, so there
+the retry differs only by its fresh context). If the escalation still stalls, the translation
 ends early with `status="stalled"` rather than burning the remaining
 iterations. The full mechanism is in
 [`docs/architecture.md`](docs/architecture.md).

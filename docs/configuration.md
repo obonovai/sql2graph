@@ -54,17 +54,44 @@ max_retries: 3                       # exponential backoff on connection errors
 ```yaml
 provider: "anthropic"
 # api_key: "${ANTHROPIC_API_KEY}"     # optional; SDK reads env var if omitted
-model: "claude-opus-4-8"
-temperature: 0.1
-max_output_tokens: 4096
+model: "claude-opus-5-5"
+temperature: 0.1                     # only sent to older models that accept it
+                                     # (see below); ignored otherwise
+max_output_tokens: 16000             # thinking tokens count against this cap
 max_retries: 3                       # forwarded to the Anthropic SDK's
                                      # built-in retry layer (exp. backoff +
                                      # jitter on 408/409/429/5xx).
-# thinking: "off"                    # "off" (default) or "adaptive" (extended
-                                     # thinking; the model decides when to think)
+# thinking: "off"                    # "off" (default) sends no thinking setting,
+                                     # so the model's own default applies;
+                                     # "adaptive" requests adaptive thinking
 # effort: ...                        # optional low|medium|high|xhigh|max, sent as
-                                     # output_config.effort; unset means the API
-                                     # default (high)
+                                     # output_config.effort; unset means the
+                                     # model's default (medium on Opus 5.5 and
+                                     # Haiku 5.5, high elsewhere)
+```
+
+**Temperature and newer Claude models.** Every Claude model from Opus 4.7 on
+(Opus 4.7, 4.8, 5 and 5.5, Sonnet 5 and 5.5, Haiku 5.5, Fable) rejects
+`temperature` with HTTP 400. The client therefore sends it only to the older
+models that still accept it (`claude-opus-4-5`, `claude-opus-4-6`,
+`claude-sonnet-4-6`, `claude-haiku-4-5`) and leaves it out for every other
+model id, including ones it does not know
+(`src/sql2graph/llm/anthropic.py::accepts_temperature`). On the newer models
+`effort` is the control that trades thoroughness against cost and speed.
+
+**Thinking defaults differ by model.** With `thinking: "off"`, Opus 4.7 and
+4.8 run without thinking, while Opus 5, Opus 5.5, Sonnet 5 and 5.5, Haiku 5.5
+and Fable think adaptively by default (on Opus 5.5 and Fable thinking cannot
+be turned off). Lower `effort` is the way to reduce reasoning there.
+
+To see which models a provider offers, and which of these controls apply to
+each, call `list_models` (`src/sql2graph/llm/catalog.py::list_models`):
+
+```python
+from sql2graph import list_models
+
+for m in list_models("anthropic"):       # or list_models("ollama", host=...)
+    print(m.id, m.accepts_temperature, m.effort_levels)
 ```
 
 Authentication is via the `ANTHROPIC_API_KEY` environment variable. The

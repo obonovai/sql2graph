@@ -233,7 +233,10 @@ self-contained corrective turn
 (`engine/prompts.py::build_escalation_prompt`), discarding the
 repetition-poisoned fix history (the full record still keeps the turn). The
 call runs at the higher `escalation_temperature` (default `0.6`) because a
-near-greedy retry over the same context would land in the same place. The
+near-greedy retry over the same context would land in the same place. (Newer
+Claude models accept no `temperature`, so for them the escalation differs only
+by its fresh context and corrective prompt; see
+[configuration](configuration.md).) The
 target language may inject a clause-specific `repair_hint` for the reported
 errors, which *replaces* the default "fix only the reported errors, don't
 restructure" instruction; `AqlTarget` uses this for the

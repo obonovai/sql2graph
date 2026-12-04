@@ -56,18 +56,24 @@ class AnthropicConfig(BaseModel):
 
     provider: Literal["anthropic"] = "anthropic"
     api_key: str | None = None
-    model: str = "claude-opus-4-8"
+    model: str = "claude-opus-5-5"
+    # Sent only to models that still accept it (see :func:`accepts_temperature`);
+    # ignored for every newer model, where ``effort`` is the control instead.
     temperature: float = 0.1
-    max_output_tokens: int = 4096
+    # Thinking tokens count against this cap, and Opus 5.5 / Fable always think,
+    # so the default leaves room for reasoning plus the answer.
+    max_output_tokens: int = 16000
     max_retries: int = Field(default=3, ge=0)
 
-    # Reasoning controls. ``thinking="adaptive"`` turns on extended thinking (the
-    # model decides when and how much to think); omitting it -- the default -- means
-    # Opus 4.7/4.8 run with *no* thinking at all. ``effort`` maps to the API's
-    # ``output_config.effort`` (``low|medium|high|xhigh|max`` on Opus 4.7/4.8);
-    # ``None`` sends nothing, i.e. the API default of ``high``. Note the older
-    # ``thinking={"type":"enabled","budget_tokens":N}`` form is *rejected* (HTTP 400)
-    # on Opus 4.7/4.8 -- adaptive thinking + ``effort`` is the replacement.
+    # Reasoning controls. ``thinking="adaptive"`` sends ``{"type": "adaptive"}``.
+    # ``"off"`` (the default) sends no ``thinking`` parameter at all, so the model's
+    # own default applies: Opus 4.7/4.8 then run without thinking, while Opus 5,
+    # Opus 5.5, Sonnet 5 / 5.5, Haiku 5.5 and Fable think adaptively (on Opus 5.5
+    # and Fable thinking cannot be disabled). ``effort`` maps to the API's
+    # ``output_config.effort`` (``low|medium|high|xhigh|max``); ``None`` sends
+    # nothing, i.e. the model's default (``medium`` on Opus 5.5 and Haiku 5.5,
+    # ``high`` elsewhere). The older ``budget_tokens`` form is rejected (HTTP 400)
+    # by every model from Opus 4.7 on, so it is not wired up.
     thinking: Literal["off", "adaptive"] = "off"
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
 
@@ -120,21 +126,31 @@ class AnthropicLLMClient:
         return None
 
 
-# Current-generation models (Opus 4.7/4.8, Fable/Mythos) removed the sampling
-# parameters: sending `temperature`/`top_p`/`top_k` returns HTTP 400. Matched by
-# prefix so dated snapshots and aliases are covered.
-_NO_SAMPLING_PREFIXES = (
-    "claude-opus-4-7",
-    "claude-opus-4-8",
-    "claude-fable-5",
-    "claude-mythos-5",
-    "claude-mythos-preview",
+# Every Claude model from Opus 4.7 on (Opus 4.7 / 4.8 / 5 / 5.5, Sonnet 5 / 5.5,
+# Haiku 5.5, Fable, Mythos) rejects `temperature` with HTTP 400, so the rule is an
+# allowlist: only these older models receive it. An unknown or future model id
+# gets no `temperature`, which is always a valid request. Matched by prefix so
+# dated snapshots (e.g. `claude-haiku-4-5-20251001`) are covered.
+_SAMPLING_PREFIXES = (
+    "claude-opus-4-5",
+    "claude-opus-4-6",
+    "claude-sonnet-4-6",
+    "claude-haiku-4-5",
 )
 
 
-def _model_rejects_sampling(model: str) -> bool:
-    """True if the model rejects `temperature`/`top_p`/`top_k` (HTTP 400)."""
-    return any(model.startswith(prefix) for prefix in _NO_SAMPLING_PREFIXES)
+def accepts_temperature(model: str) -> bool:
+    """True if this Claude model still accepts a ``temperature`` setting."""
+    return any(model.startswith(prefix) for prefix in _SAMPLING_PREFIXES)
+
+
+class LLMRefusalError(RuntimeError):
+    """The model declined the request (``stop_reason == "refusal"``).
+
+    Newer Claude models run safety classifiers that can end a response this way
+    with HTTP 200 and little or no text. Raising keeps an empty reply from being
+    treated as a (failed) translation.
+    """
 
 
 def _build_anthropic_kwargs(
@@ -167,10 +183,10 @@ def _build_anthropic_kwargs(
         "max_tokens": max_tokens,
         "messages": chat_messages,
     }
-    # Only send `temperature` to models that still accept it; current-generation
-    # models 400 on any sampling parameter (the escalation path also routes a
-    # higher temperature through here, so this guard covers both call sites).
-    if not _model_rejects_sampling(model):
+    # Only send `temperature` to models that still accept it; newer models 400 on
+    # it (the escalation path also routes a higher temperature through here, so
+    # this guard covers both call sites).
+    if accepts_temperature(model):
         kwargs["temperature"] = temperature
     if system_text is not None:
         kwargs["system"] = [
@@ -180,8 +196,8 @@ def _build_anthropic_kwargs(
                 "cache_control": {"type": "ephemeral"},
             }
         ]
-    # Extended thinking is opt-in: only Opus 4.7/4.8's adaptive mode is wired up here
-    # (the `budget_tokens` form 400s on those models). `effort` rides in `extra_body`
+    # Only adaptive thinking is wired up (the `budget_tokens` form 400s on every
+    # model from Opus 4.7 on). `effort` rides in `extra_body`
     # so it reaches the request body regardless of whether the installed SDK types
     # `output_config` yet; the API reads it identically either way.
     if thinking == "adaptive":
@@ -228,8 +244,19 @@ def _anthropic_usage(response: Any, model: str) -> TokenUsage:
     return usage
 
 
+def _raise_if_refused(response: Any) -> None:
+    """Raise :class:`LLMRefusalError` when the response ended in a refusal."""
+    if getattr(response, "stop_reason", None) != "refusal":
+        return
+    details = getattr(response, "stop_details", None)
+    category = getattr(details, "category", None)
+    suffix = f" (category: {category})" if isinstance(category, str) else ""
+    raise LLMRefusalError(f"The model declined this request{suffix}.")
+
+
 def _extract_anthropic_text(response: Any) -> str:
     """Shared response-extraction helper for sync and async clients."""
+    _raise_if_refused(response)
     for block in response.content:
         if getattr(block, "type", None) == "text":
             return block.text or ""
@@ -287,6 +314,7 @@ class AsyncAnthropicLLMClient:
                 text_buf.append(delta)
                 stream_to(delta)
             final = await stream.get_final_message()
+        _raise_if_refused(final)
         usage = _anthropic_usage(final, self._model)
         return ChatReply(text="".join(text_buf), usage=usage)
 

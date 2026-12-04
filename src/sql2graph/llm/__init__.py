@@ -39,7 +39,14 @@ import yaml
 from pydantic import Field, TypeAdapter
 
 from sql2graph._env import interpolate_env
-from sql2graph.llm.anthropic import AnthropicConfig, AnthropicLLMClient, AsyncAnthropicLLMClient
+from sql2graph.llm.anthropic import (
+    AnthropicConfig,
+    AnthropicLLMClient,
+    AsyncAnthropicLLMClient,
+    LLMRefusalError,
+    accepts_temperature,
+)
+from sql2graph.llm.catalog import ModelInfo, list_models
 from sql2graph.llm.ollama import AsyncOllamaLLMClient, OllamaConfig, OllamaLLMClient
 from sql2graph.llm.usage import ChatReply, TokenUsage
 
@@ -153,11 +160,15 @@ __all__ = [
     "AsyncOllamaLLMClient",
     "ChatReply",
     "LLMClient",
+    "LLMRefusalError",
     "ModelConfig",
+    "ModelInfo",
     "OllamaConfig",
     "OllamaLLMClient",
     "StreamCallback",
     "TokenUsage",
+    "accepts_temperature",
+    "list_models",
     "load_model_config",
     "make_async_llm",
     "make_llm",
