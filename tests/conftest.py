@@ -27,5 +27,5 @@ def examples_dir(repo_root: Path) -> Path:
 
 @pytest.fixture(scope="session")
 def mappings_dir(examples_dir: Path) -> Path:
-    """The shipped ``examples/mappings/`` directory (tpch.yaml, ldbc.yaml, ...)."""
+    """The shipped ``examples/mappings/`` directory (tpch.yaml, ldbc.yaml, movielens.yaml)."""
     return examples_dir / "mappings"

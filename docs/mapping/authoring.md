@@ -1,7 +1,8 @@
 # Authoring a schema mapping
 
 **How to design and hand-write (or hand-edit) a relational-to-graph schema
-mapping, with worked examples from the shipped TPC-H and LDBC mappings.**
+mapping, with worked examples from the shipped TPC-H, LDBC and MovieLens
+mappings.**
 
 The mapping is the semantic input of every translation: it tells the LLM how
 relational tables and foreign keys project onto graph nodes and edges. This
@@ -13,7 +14,7 @@ covers what you need to know to review those drafts or replace them entirely.
 
 This page owns: the design decisions behind a mapping (what becomes a node,
 what becomes an edge, what a junction table turns into); worked examples from
-the shipped TPC-H and LDBC mappings; the review checklist for a generated
+the shipped TPC-H, LDBC and MovieLens mappings; the review checklist for a generated
 draft; common authoring mistakes. Related topics live with their owners:
 
 - [format.md](format.md): the YAML field reference, both property forms,
@@ -288,6 +289,46 @@ the previous section is about.
 marker for the one direction-ambiguous foreign key) before this format could
 express it faithfully; [ldbc-normalization.md](ldbc-normalization.md) is the
 worked case study.
+
+## Worked example highlights: MovieLens
+
+[`examples/mappings/movielens.yaml`](../../examples/mappings/movielens.yaml)
+maps a normalized MovieLens schema
+([`examples/ddl/movielens.sql`](../../examples/ddl/movielens.sql); 5 node
+labels, 5 edge entries). It is the smallest shipped mapping and shows four
+table shapes side by side.
+
+**A junction table with its own columns.** `ratings(user_id, movie_id,
+rating, rated_at)` becomes the `RATED` edge from `User` to `Movie`, and its
+two non-key columns become typed edge properties:
+
+```yaml
+  - type: "RATED"
+    source_node: "User"
+    target_node: "Movie"
+    source_table: "ratings"
+    source_foreign_key: "movie_id"
+    target_primary_key: "movie_id"
+    properties:
+      rating:
+        column: "rating"
+        type: "float"
+      ratedAt:
+        column: "rated_at"
+        type: "datetime"
+```
+
+**A pure junction table.** `movie_genres(movie_id, genre_id)` has nothing but
+its two foreign keys, so `IN_GENRE` is an edge with no properties.
+
+**An association that stays a node.** One user can tag the same movie several
+times, so `tags` has its own key (`tag_id`) and cannot collapse into a single
+edge. It is the `Tag` node, connected by `TAGGED_BY` to `User` and by `TAGS`
+to `Movie`.
+
+**A one-to-one table.** `links.movie_id` is both primary key and foreign key.
+The row is a `Link` node, and because the foreign key is identifying, the edge
+runs parent to child: `Movie` `HAS_LINK` `Link`.
 
 ## Editing a generated draft
 

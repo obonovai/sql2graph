@@ -23,7 +23,9 @@ DDL here into a first-draft mapping for review (see
 [`docs/mapping/builder.md`](../docs/mapping/builder.md)). `ddl/tpch.sql` is
 the raw TPC-H schema behind `mappings/tpch.yaml`; `ddl/ldbc.sql` and
 `ddl/ldbc_naive.sql` are the two normalized LDBC schemas compared in
-[`docs/mapping/ldbc-normalization.md`](../docs/mapping/ldbc-normalization.md).
+[`docs/mapping/ldbc-normalization.md`](../docs/mapping/ldbc-normalization.md);
+`ddl/movielens.sql` is the normalized MovieLens (ml-latest-small) schema
+behind `mappings/movielens.yaml`.
 
 ## `mappings/`: the translation input
 
@@ -37,7 +39,7 @@ mapping = SchemaMapping.from_yaml("examples/mappings/tpch.yaml")
 The full first-run walkthrough is
 [`docs/getting-started.md`](../docs/getting-started.md). To design or edit a
 mapping by hand, see
-[`docs/mapping/authoring.md`](../docs/mapping/authoring.md) (which walks both
+[`docs/mapping/authoring.md`](../docs/mapping/authoring.md) (which walks the
 shipped mappings); the field reference is
 [`docs/mapping/format.md`](../docs/mapping/format.md).
 
@@ -45,6 +47,7 @@ shipped mappings); the field reference is
 
 `sql/<dataset>/*.sql` are a small, illustrative selection of source queries
 spanning easy/medium/hard difficulty: plain `SELECT` statements ready to
-translate. The exhaustive set, paired with gold Cypher/AQL/Gremlin translations,
-lives in [`../eval/gold/`](../eval/gold) (`ldbc.yaml`)
-and drives the evaluation harness.
+translate, for each of `tpch`, `ldbc` and `movielens`. The exhaustive set,
+paired with gold Cypher/AQL/Gremlin translations, exists for LDBC only: it
+lives in [`../eval/gold/`](../eval/gold) (`ldbc.yaml`) and drives the
+evaluation harness.

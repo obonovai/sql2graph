@@ -40,7 +40,7 @@ start live in the [project README](../README.md).
 ### Schema mapping
 
 - **[mapping/authoring.md](mapping/authoring.md)**: designing and hand-writing
-  a mapping; worked TPC-H and LDBC examples; the review checklist for
+  a mapping; worked TPC-H, LDBC and MovieLens examples; the review checklist for
   generated drafts.
 - **[mapping/format.md](mapping/format.md)**: the mapping YAML field
   reference; typed properties, composite keys, list properties.

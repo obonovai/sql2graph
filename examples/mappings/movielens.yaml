@@ -1,0 +1,95 @@
+# Relational-to-graph mapping for the MovieLens dataset (ml-latest-small, normalized).
+
+nodes:
+  - label: "User"
+    source_table: "users"
+    properties:
+      userId:
+        column: "user_id"
+        type: "integer"
+    primary_key: "user_id"
+  - label: "Movie"
+    source_table: "movies"
+    properties:
+      movieId:
+        column: "movie_id"
+        type: "integer"
+      title: "title"
+      releaseYear:
+        column: "release_year"
+        type: "integer"
+    primary_key: "movie_id"
+  - label: "Genre"
+    source_table: "genres"
+    properties:
+      genreId:
+        column: "genre_id"
+        type: "integer"
+      name: "name"
+    primary_key: "genre_id"
+  # A tag application: one user can tag the same movie many times, so tags has
+  # its own key and stays a node instead of collapsing into an edge.
+  - label: "Tag"
+    source_table: "tags"
+    properties:
+      tagId:
+        column: "tag_id"
+        type: "integer"
+      tag: "tag"
+      taggedAt:
+        column: "tagged_at"
+        type: "datetime"
+    primary_key: "tag_id"
+  # External identifiers, one row per movie (links.movie_id is both PK and FK).
+  - label: "Link"
+    source_table: "links"
+    properties:
+      movieId:
+        column: "movie_id"
+        type: "integer"
+      imdbId: "imdb_id"
+      tmdbId:
+        column: "tmdb_id"
+        type: "integer"
+    primary_key: "movie_id"
+
+edges:
+  # Junction table with its own columns: they become edge properties.
+  - type: "RATED"
+    source_node: "User"
+    target_node: "Movie"
+    source_table: "ratings"
+    source_foreign_key: "movie_id"
+    target_primary_key: "movie_id"
+    properties:
+      rating:
+        column: "rating"
+        type: "float"
+      ratedAt:
+        column: "rated_at"
+        type: "datetime"
+  # Pure junction table: an edge with no properties.
+  - type: "IN_GENRE"
+    source_node: "Movie"
+    target_node: "Genre"
+    source_table: "movie_genres"
+    source_foreign_key: "genre_id"
+    target_primary_key: "genre_id"
+  - type: "TAGGED_BY"
+    source_node: "Tag"
+    target_node: "User"
+    source_table: "tags"
+    source_foreign_key: "user_id"
+    target_primary_key: "user_id"
+  - type: "TAGS"
+    source_node: "Tag"
+    target_node: "Movie"
+    source_table: "tags"
+    source_foreign_key: "movie_id"
+    target_primary_key: "movie_id"
+  - type: "HAS_LINK"
+    source_node: "Movie"
+    target_node: "Link"
+    source_table: "links"
+    source_foreign_key: "movie_id"
+    target_primary_key: "movie_id"

@@ -114,7 +114,38 @@ def test_bundled_ldbc_naive_ddl_reverses_containment(examples_dir: Path) -> None
     assert (containment.source_node, containment.target_node) == ("Post", "Forum")
 
 
-@pytest.mark.parametrize("name", ["tpch.yaml", "ldbc.yaml"])
+def test_bundled_movielens_ddl_matches_shipped(examples_dir: Path, mappings_dir: Path) -> None:
+    # The bundled MovieLens DDL must parse with NO dialect and stay structurally
+    # faithful to the hand-authored movielens.yaml: the same 5 node tables and the
+    # same 5 edge join triples (labels, type names and property names are curated).
+    result = project_to_mapping(extract_schema_from_ddl((examples_dir / "ddl" / "movielens.sql").read_text()))
+    generated = result.mapping
+    shipped = SchemaMapping.from_yaml(mappings_dir / "movielens.yaml")
+
+    assert {n.source_table for n in generated.nodes} == {n.source_table for n in shipped.nodes}
+    assert set(result.report.edge_tables) == {"ratings", "movie_genres"}
+
+    def triples(mapping: SchemaMapping) -> set[tuple[str, tuple[str, ...], tuple[str, ...]]]:
+        return {(e.source_table, tuple(e.source_foreign_key), tuple(e.target_primary_key)) for e in mapping.edges}
+
+    assert triples(generated) == triples(shipped)
+
+    def endpoint_tables(mapping: SchemaMapping) -> set[tuple[str, str, str]]:
+        table_for = {n.label: n.source_table for n in mapping.nodes}
+        return {(e.source_table, table_for[e.source_node], table_for[e.target_node]) for e in mapping.edges}
+
+    # Edge directions agree too, compared by table since the labels are curated.
+    assert endpoint_tables(generated) == endpoint_tables(shipped)
+
+    # The ratings junction keeps its own columns as edge properties.
+    def rated_columns(mapping: SchemaMapping) -> set[str]:
+        rated = next(e for e in mapping.edges if e.source_table == "ratings")
+        return set(rated.properties.values())
+
+    assert rated_columns(generated) == rated_columns(shipped) == {"rating", "rated_at"}
+
+
+@pytest.mark.parametrize("name", ["tpch.yaml", "ldbc.yaml", "movielens.yaml"])
 def test_shipped_mapping_round_trips(name: str, mappings_dir: Path) -> None:
     mapping = SchemaMapping.from_yaml(mappings_dir / name)
     assert SchemaMapping.from_yaml_string(mapping_to_yaml(mapping)) == mapping

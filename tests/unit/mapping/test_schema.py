@@ -313,7 +313,7 @@ def test_schema_mapping_accessors() -> None:
 def test_shipped_mappings_still_load(mappings_dir: Path) -> None:
     # Regression guard: the stricter validators must not reject the bundled
     # example mappings.
-    for name in ("tpch.yaml", "ldbc.yaml"):
+    for name in ("tpch.yaml", "ldbc.yaml", "movielens.yaml"):
         mapping = SchemaMapping.from_yaml(mappings_dir / name)
         assert mapping.nodes
         assert mapping.edges

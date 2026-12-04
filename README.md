@@ -263,7 +263,7 @@ ruff lint rules as the original Poetry-based ancestor (`E F I PERF ARG W UP B`).
 | [`docs/getting-started.md`](docs/getting-started.md) | The nine-step first-run tutorial: install, read the shipped mapping, configure a backend, translate, interpret the result. |
 | [`docs/architecture.md`](docs/architecture.md) | Design rationale: the plain-Python loop, `Protocol` extension points, the pre-flight gate, per-query prompt assembly, the async path. |
 | [`docs/api.md`](docs/api.md) | The public Python API surface: every exported symbol with signatures. |
-| [`docs/mapping/authoring.md`](docs/mapping/authoring.md) | Designing and hand-writing a schema mapping, with worked TPC-H and LDBC examples. |
+| [`docs/mapping/authoring.md`](docs/mapping/authoring.md) | Designing and hand-writing a schema mapping, with worked TPC-H, LDBC and MovieLens examples. |
 | [`docs/mapping/format.md`](docs/mapping/format.md) | The mapping YAML field reference: typed properties, composite keys, list properties. |
 | [`docs/mapping/builder.md`](docs/mapping/builder.md) | Generating a first-draft schema mapping from SQL DDL (extract, project, LLM-refine). |
 | [`docs/validation/modes.md`](docs/validation/modes.md) | Choosing a validation mode: what `none`, `syntax`, `server`, and managed check, need, and miss. |
